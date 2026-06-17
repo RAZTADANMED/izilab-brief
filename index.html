@@ -1126,15 +1126,16 @@
   <!-- FINAL SUMMARY (hidden until last step) -->
   <div class="section" id="sectionFinal">
     <div class="section-eyebrow">Listo</div>
-    <div class="section-title">¡Gracias, doctora!</div>
-    <div class="section-desc">Revisa que todo esté correcto y genera tu brief. Se descargarán dos archivos: un PDF con el resumen completo (para tu archivo) y un archivo de datos (para el equipo técnico).</div>
+    <div class="section-title">¡Muchas gracias, doctora!</div>
+    <div class="section-desc">Ya respondiste todo. Solo presiona el botón para enviar tu información al equipo de Agencia Mostaza.</div>
     <div class="summary-box">
-      <h2>Brief completo</h2>
-      <p>Al generar, se descargarán automáticamente dos archivos a tu computador.</p>
+      <h2>Todo listo</h2>
+      <p>Al presionar "Enviar", tu información llegará directamente al equipo. No necesitas descargar ni adjuntar nada.</p>
       <div class="summary-actions">
-        <button class="btn-download" id="generateBtn">⬇ Generar brief (PDF + datos)</button>
+        <button class="btn-download" id="generateBtn">Enviar información →</button>
       </div>
     </div>
+    <div id="submitStatus" style="margin-top:20px;text-align:center;font-family:var(--font-mono);font-size:13px;display:none;"></div>
   </div>
 
 </div>
@@ -1531,23 +1532,130 @@
   }
 
   // ===== Generate button =====
-  document.getElementById('generateBtn').addEventListener('click', () => {
+  document.getElementById('generateBtn').addEventListener('click', async () => {
+    const btn = document.getElementById('generateBtn');
+    const status = document.getElementById('submitStatus');
     const data = collectFormData();
 
-    // JSON download
-    const jsonBlob = new Blob([JSON.stringify(data, null, 2)], {type:'application/json'});
-    const jsonUrl = URL.createObjectURL(jsonBlob);
-    const jsonLink = document.createElement('a');
-    jsonLink.href = jsonUrl;
-    jsonLink.download = 'izilab_brief_datos.json';
-    document.body.appendChild(jsonLink);
-    jsonLink.click();
-    document.body.removeChild(jsonLink);
-    URL.revokeObjectURL(jsonUrl);
+    btn.disabled = true;
+    btn.textContent = 'Enviando...';
+    status.style.display = 'block';
+    status.style.color = 'var(--teal)';
+    status.textContent = 'Enviando tu información al equipo...';
 
-    // PDF download
-    const doc = buildPDF(data);
-    doc.save('izilab_brief_resumen.pdf');
+    // Formatear el body del Issue con todas las respuestas
+    function fmt(label, val){
+      let v = Array.isArray(val) ? (val.length ? val.join(', ') : '—') : (val || '—');
+      return `**${label}:** ${v}\n`;
+    }
+
+    let body = `## Brief Operativo IZILAB — ${new Date().toLocaleDateString('es-CO')}\n\n`;
+    body += `### 1. Datos generales\n`;
+    body += fmt('Nombre', data.nombre_responde);
+    body += fmt('Cargo', data.cargo);
+    body += fmt('Número de personas', data.num_personas);
+    body += fmt('Etapa IPS', data.etapa_ips);
+    body += fmt('Servicios IPS planeados', data.servicios_ips);
+    body += `\n### 2. Flujo del paciente\n`;
+    body += fmt('Cómo llega el paciente', data.llegada_paciente);
+    body += fmt('Registro de entrada', data.registro_paciente);
+    body += fmt('Documentos requeridos', data.docs_paciente);
+    body += fmt('Entrega de resultados', data.entrega_resultados);
+    body += fmt('Frecuencia reclamos por demoras', data.frecuencia_reclamos);
+    body += fmt('Cuello de botella principal', data.cuello_botella_paciente);
+    body += `\n### 3. Personal y roles\n`;
+    body += fmt('Roles existentes', data.roles_equipo);
+    body += fmt('Multitarea', data.multitarea);
+    body += fmt('Turnos', data.turnos);
+    body += fmt('Comunicación interna', data.comunicacion_interna);
+    body += fmt('Decisiones en ausencia', data.decisiones_ausencia);
+    body += `\n### 4. Insumos e inventario\n`;
+    body += fmt('Control de inventario', data.control_inventario);
+    body += fmt('Quién detecta faltantes', data.quien_detecta_faltante);
+    body += fmt('Cómo se reporta faltante', data.reporte_faltante);
+    body += fmt('Frecuencia faltantes', data.frecuencia_faltantes);
+    body += fmt('Proceso de compra', data.proceso_compra);
+    body += fmt('Quién compra', data.quien_compra);
+    body += fmt('Proveedores', data.proveedores);
+    body += fmt('Almacenamiento', data.almacenamiento);
+    body += fmt('Prioridad insumos', data.prioridad_insumos);
+    if(data.insumos_criticos && data.insumos_criticos.length){
+      body += `\n**Insumos críticos:**\n`;
+      data.insumos_criticos.forEach(i => {
+        body += `- ${i.nombre} | ${i.categoria} | Falta: ${i.frecuencia_falta}\n`;
+      });
+    }
+    body += `\n### 5. Equipos y tecnología\n`;
+    body += fmt('Equipos de laboratorio', data.equipos_lab);
+    body += fmt('Software LIS', data.software_lis);
+    body += fmt('Plataforma resultados online', data.plataforma_resultados);
+    body += fmt('Dispositivos', data.dispositivos);
+    body += fmt('Internet', data.internet);
+    body += fmt('Comodidad con tecnología', data.comodidad_tech);
+    body += `\n### 6. Procesos administrativos\n`;
+    body += fmt('Facturación', data.facturacion);
+    body += fmt('Manejo convenios', data.manejo_convenios);
+    body += fmt('Agendamiento', data.agendamiento);
+    body += fmt('Calendario', data.calendario);
+    body += fmt('PQRSFD actual', data.pqrs_actual);
+    body += fmt('Frecuencia PQRS', data.frecuencia_pqrs);
+    body += `\n### 7. Comunicación con pacientes\n`;
+    body += fmt('Aviso resultados listos', data.aviso_resultados);
+    body += fmt('Canales de consulta', data.canales_consulta);
+    body += fmt('Preguntas frecuentes', data.preguntas_frecuentes);
+    body += fmt('Idiomas', data.idiomas);
+    body += fmt('Quién responde', data.quien_responde);
+    body += `\n### 8. Puntos de dolor\n`;
+    body += fmt('Áreas con más problemas', data.areas_dolor);
+    body += fmt('Prioridad #1', data.prioridad_1);
+    body += fmt('Tiempo perdido al día', data.tiempo_perdido);
+    body += fmt('Último problema operativo', data.ultimo_problema);
+    body += `\n### 9. Visión IPS y prioridades de IA\n`;
+    body += fmt('Funciones de IA de interés', data.funciones_ia);
+    body += fmt('Función IA prioritaria', data.funcion_ia_prioritaria);
+    body += fmt('Canal chatbot PQRS', data.canal_chatbot);
+    body += fmt('Lo más importante del app', data.importancia_app);
+    body += fmt('Mantener del sitio actual', data.mantener_web);
+    body += fmt('Visión a 1 año', data.vision_futuro);
+    body += `\n### 10. Infraestructura técnica\n`;
+    body += fmt('Proveedor dominio', data.dominio_proveedor);
+    body += fmt('Correos necesarios', data.correos_necesarios);
+    body += fmt('Nombres correos', data.nombres_correos);
+    body += fmt('Admin resultados online', data.admin_resultados_online);
+    body += fmt('Diagrama existente', data.diagrama_existente);
+    body += fmt('Notas finales', data.notas_finales);
+    body += `\n---\n\`\`\`json\n${JSON.stringify(data, null, 2)}\n\`\`\``;
+
+    try {
+      const res = await fetch('https://api.github.com/repos/RAZTADANMED/izilab-brief/issues', {
+        method: 'POST',
+        headers: {
+          'Authorization': 'token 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',
+          'Content-Type': 'application/json',
+          'Accept': 'application/vnd.github.v3+json'
+        },
+        body: JSON.stringify({
+          title: `Brief IZILAB — ${data.nombre_responde || 'Respuesta'} — ${new Date().toLocaleDateString('es-CO')}`,
+          body: body,
+          labels: ['brief-izilab']
+        })
+      });
+
+      if(res.ok){
+        const issue = await res.json();
+        btn.textContent = '✓ Información enviada';
+        btn.style.background = 'var(--teal)';
+        status.style.color = 'var(--teal)';
+        status.innerHTML = '¡Listo! Tu información fue recibida por el equipo de Agencia Mostaza.<br>Puedes cerrar esta ventana.';
+      } else {
+        throw new Error('Error ' + res.status);
+      }
+    } catch(err) {
+      btn.disabled = false;
+      btn.textContent = 'Enviar información →';
+      status.style.color = 'var(--danger)';
+      status.textContent = 'Hubo un problema al enviar. Por favor intenta de nuevo o escríbenos a media@agenciamostaza.com';
+    }
   });
 
 })();
